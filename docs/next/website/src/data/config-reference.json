@@ -1389,6 +1389,17 @@
             "on",
             "off"
           ]
+        },
+        {
+          "key": "ui.sound.agents.traex",
+          "type": "enum",
+          "default": "\"default\"",
+          "description": "Sound override for detected Traex agents.",
+          "values": [
+            "default",
+            "on",
+            "off"
+          ]
         }
       ]
     },
