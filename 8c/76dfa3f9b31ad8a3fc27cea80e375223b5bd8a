@@ -1,0 +1,27 @@
+src/config/sound.rs
+  s_e399a669790e1e::t_ad7b181f3014aa 46,142,181
+src/detect/manifest.rs
+  s_e399a669790e1e::t_607f9632a89d11 258
+src/detect/manifests/traex.toml
+  s_e399a669790e1e::t_e93eb471f4e7dd 1-96
+src/detect/mod.rs
+  s_e399a669790e1e::t_b36ff2d102d882 64,68,87,113,140,171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.5",
+  "base_commit_sha": "8c76dfa3f9b31ad8a3fc27cea80e375223b5bd8a",
+  "prompts": {},
+  "sessions": {
+    "s_e399a669790e1e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7d362359-f412-4660-95de-a00b7f2fadac",
+        "model": "unknown"
+      },
+      "human_author": "wangwenchao <wangwenchao.1009@bytedance.com>"
+    }
+  },
+  "attestation_metadata": {},
+  "remote_transcripts": {}
+}
