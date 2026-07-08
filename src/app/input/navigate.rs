@@ -6,9 +6,9 @@ use std::{
 };
 
 use bytes::Bytes;
-use crossterm::event::KeyCode;
 #[cfg(test)]
 use crossterm::event::KeyEvent;
+use crossterm::event::{KeyCode, KeyModifiers};
 use ratatui::layout::Direction;
 
 use crate::{
@@ -221,6 +221,12 @@ impl App {
                     self.focus_workspace_idx_via_api(ws_idx);
                     leave_navigate_mode(&mut self.state);
                 }
+            }
+            NavigateAction::SelectPrevWorkspace => {
+                self.state.move_selected_workspace_by_visible_delta(-1);
+            }
+            NavigateAction::SelectNextWorkspace => {
+                self.state.move_selected_workspace_by_visible_delta(1);
             }
             NavigateAction::PreviousAgent => {
                 if let Some((idx, ws_idx, pane_id)) = self.relative_agent_entry(false) {
@@ -1064,74 +1070,16 @@ pub(crate) fn command_for_key(
 
 #[cfg(test)]
 pub(super) fn handle_navigate_reserved_key(state: &mut AppState, key: TerminalKey) -> bool {
-    let (code, modifiers) = crate::config::normalize_key_combo((key.code, key.modifiers));
-    if modifiers.is_empty() {
-        match code {
-            KeyCode::Enter => {
-                if !state.workspaces.is_empty() {
-                    state.switch_workspace(state.selected);
-                    leave_navigate_mode(state);
-                }
-                return true;
-            }
-            KeyCode::Char(c @ '1'..='9') => {
-                let idx = (c as usize) - ('1' as usize);
-                if let Some(ws_idx) = state.workspace_at_visible_position(idx) {
-                    state.switch_workspace(ws_idx);
-                    leave_navigate_mode(state);
-                }
-                return true;
-            }
-            KeyCode::Tab => {
-                state.cycle_pane(false);
-                return true;
-            }
-            KeyCode::BackTab => {
-                state.cycle_pane(true);
-                return true;
-            }
-            KeyCode::Left => {
-                state.navigate_pane(NavDirection::Left);
-                return true;
-            }
-            KeyCode::Right => {
-                state.navigate_pane(NavDirection::Right);
-                return true;
-            }
-            _ => {}
-        }
-    }
-
-    if state.keybinds.navigate.workspace_up.matches_direct_key(key) {
-        state.move_selected_workspace_by_visible_delta(-1);
+    if let Some(action) = navigate_reserved_action_for_key(state, key) {
+        let mut terminal_runtimes = TerminalRuntimeRegistry::new();
+        execute_navigate_action_in_context(
+            state,
+            &mut terminal_runtimes,
+            action,
+            ActionContext::Navigate,
+        );
         return true;
     }
-    if state
-        .keybinds
-        .navigate
-        .workspace_down
-        .matches_direct_key(key)
-    {
-        state.move_selected_workspace_by_visible_delta(1);
-        return true;
-    }
-    if state.keybinds.navigate.pane_left.matches_direct_key(key) {
-        state.navigate_pane(NavDirection::Left);
-        return true;
-    }
-    if state.keybinds.navigate.pane_down.matches_direct_key(key) {
-        state.navigate_pane(NavDirection::Down);
-        return true;
-    }
-    if state.keybinds.navigate.pane_up.matches_direct_key(key) {
-        state.navigate_pane(NavDirection::Up);
-        return true;
-    }
-    if state.keybinds.navigate.pane_right.matches_direct_key(key) {
-        state.navigate_pane(NavDirection::Right);
-        return true;
-    }
-
     false
 }
 
@@ -1157,18 +1105,38 @@ fn navigate_reserved_action_for_key(state: &AppState, key: TerminalKey) -> Optio
             KeyCode::BackTab => return Some(NavigateAction::CyclePanePrevious),
             KeyCode::Left => return Some(NavigateAction::FocusPaneLeft),
             KeyCode::Right => return Some(NavigateAction::FocusPaneRight),
+            KeyCode::Char('j') | KeyCode::Char('k') => {
+                // handled below alongside configurable workspace_up/down bindings
+            }
             _ => {}
         }
     }
 
-    if state.keybinds.navigate.workspace_up.matches_direct_key(key)
-        || state
-            .keybinds
-            .navigate
-            .workspace_down
-            .matches_direct_key(key)
+    if modifiers == KeyModifiers::CONTROL {
+        match code {
+            KeyCode::Char('p') => return Some(NavigateAction::SelectPrevWorkspace),
+            KeyCode::Char('n') => return Some(NavigateAction::SelectNextWorkspace),
+            _ => {}
+        }
+    }
+
+    if state.keybinds.navigate.workspace_up.matches_direct_key(key) {
+        return Some(NavigateAction::SelectPrevWorkspace);
+    }
+    if state
+        .keybinds
+        .navigate
+        .workspace_down
+        .matches_direct_key(key)
     {
-        return None;
+        return Some(NavigateAction::SelectNextWorkspace);
+    }
+    if modifiers.is_empty() {
+        match code {
+            KeyCode::Char('k') => return Some(NavigateAction::SelectPrevWorkspace),
+            KeyCode::Char('j') => return Some(NavigateAction::SelectNextWorkspace),
+            _ => {}
+        }
     }
     if state.keybinds.navigate.pane_left.matches_direct_key(key) {
         return Some(NavigateAction::FocusPaneLeft);
@@ -1234,6 +1202,8 @@ pub(crate) enum NavigateAction {
     WorkspacePicker,
     PreviousWorkspace,
     NextWorkspace,
+    SelectPrevWorkspace,
+    SelectNextWorkspace,
     PreviousAgent,
     NextAgent,
     NewTab,
@@ -1511,6 +1481,12 @@ pub(super) fn execute_navigate_action_in_context(
         NavigateAction::NextWorkspace => {
             state.next_workspace();
             leave_navigate_mode(state);
+        }
+        NavigateAction::SelectPrevWorkspace => {
+            state.move_selected_workspace_by_visible_delta(-1);
+        }
+        NavigateAction::SelectNextWorkspace => {
+            state.move_selected_workspace_by_visible_delta(1);
         }
         NavigateAction::PreviousAgent => {
             state.previous_agent();
@@ -2105,6 +2081,40 @@ mod tests {
     }
 
     #[test]
+    fn navigate_j_k_and_ctrl_pn_move_workspace_selection() {
+        let mut state = state_with_workspaces(&["a", "b", "c"]);
+        state.selected = 0;
+
+        handle_navigate_key(
+            &mut state,
+            KeyEvent::new(KeyCode::Char('j'), KeyModifiers::empty()),
+        );
+        assert_eq!(state.selected, 1);
+        assert_eq!(state.mode, Mode::Navigate);
+
+        handle_navigate_key(
+            &mut state,
+            KeyEvent::new(KeyCode::Char('n'), KeyModifiers::CONTROL),
+        );
+        assert_eq!(state.selected, 2);
+        assert_eq!(state.mode, Mode::Navigate);
+
+        handle_navigate_key(
+            &mut state,
+            KeyEvent::new(KeyCode::Char('k'), KeyModifiers::empty()),
+        );
+        assert_eq!(state.selected, 1);
+        assert_eq!(state.mode, Mode::Navigate);
+
+        handle_navigate_key(
+            &mut state,
+            KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL),
+        );
+        assert_eq!(state.selected, 0);
+        assert_eq!(state.mode, Mode::Navigate);
+    }
+
+    #[test]
     fn navigate_workspace_keys_are_configurable() {
         let mut state = state_with_workspaces(&["a", "b"]);
         let config: Config = toml::from_str(
@@ -2159,9 +2169,9 @@ navigate_pane_down = "ctrl+j"
 
     #[test]
     fn focus_pane_prefix_rhs_does_not_create_navigate_mode_pane_shortcut() {
-        let mut state = state_with_workspaces(&["test"]);
+        let mut state = state_with_workspaces(&["a", "b"]);
         let root = state.workspaces[0].tabs[0].root_pane;
-        let below = state.workspaces[0].test_split(Direction::Vertical);
+        let _below = state.workspaces[0].test_split(Direction::Vertical);
         state.workspaces[0].layout.focus_pane(root);
         state.view.pane_infos = state.workspaces[0]
             .active_tab()
@@ -2176,6 +2186,7 @@ focus_pane_down = "prefix+f"
         )
         .unwrap();
         state.keybinds = config.keybinds();
+        state.selected = 0;
 
         handle_navigate_key(
             &mut state,
@@ -2183,11 +2194,15 @@ focus_pane_down = "prefix+f"
         );
         assert_eq!(state.workspaces[0].focused_pane_id(), Some(root));
 
+        // Raw `j` in Navigate mode selects the next workspace and does not
+        // move pane focus, even though `navigate_pane_down` still defaults to
+        // `j`. Workspace selection is the primary Navigate-mode interaction.
         handle_navigate_key(
             &mut state,
             KeyEvent::new(KeyCode::Char('j'), KeyModifiers::empty()),
         );
-        assert_eq!(state.workspaces[0].focused_pane_id(), Some(below));
+        assert_eq!(state.selected, 1);
+        assert_eq!(state.workspaces[0].focused_pane_id(), Some(root));
         assert_eq!(state.mode, Mode::Navigate);
     }
 
