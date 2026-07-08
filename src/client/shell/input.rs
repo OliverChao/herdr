@@ -660,6 +660,21 @@ impl ClientShellState {
         }
 
         let (code, modifiers) = crate::config::normalize_key_combo((key.code, key.modifiers));
+        if modifiers == KeyModifiers::CONTROL {
+            match code {
+                KeyCode::Char('p') => {
+                    self.move_navigate_workspace(-1);
+                    outcome.repaint = true;
+                    return;
+                }
+                KeyCode::Char('n') => {
+                    self.move_navigate_workspace(1);
+                    outcome.repaint = true;
+                    return;
+                }
+                _ => {}
+            }
+        }
         if modifiers.is_empty() {
             match code {
                 KeyCode::Enter => {
@@ -707,6 +722,26 @@ impl ClientShellState {
                         true,
                         outcome,
                     );
+                    return;
+                }
+                _ => {}
+            }
+        }
+
+        // Raw `j`/`k` in Navigate mode move the workspace selection and take
+        // priority over pane focus, even though `navigate_pane_down`/`up`
+        // still default to `j`/`k`. Workspace selection is the primary
+        // Navigate-mode interaction.
+        if modifiers.is_empty() {
+            match code {
+                KeyCode::Char('k') => {
+                    self.move_navigate_workspace(-1);
+                    outcome.repaint = true;
+                    return;
+                }
+                KeyCode::Char('j') => {
+                    self.move_navigate_workspace(1);
+                    outcome.repaint = true;
                     return;
                 }
                 _ => {}

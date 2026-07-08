@@ -920,6 +920,44 @@ fn navigate_mode_selects_workspace_locally_then_focuses_by_stable_id() {
 }
 
 #[test]
+fn navigate_j_k_and_ctrl_pn_move_workspace_selection() {
+    let mut snapshot = snapshot();
+    for index in 2..=3 {
+        let mut extra = snapshot.workspaces[0].clone();
+        extra.workspace_id = format!("ws_{index}");
+        extra.number = index;
+        extra.label = format!("workspace-{index}");
+        extra.focused = false;
+        snapshot.workspaces.push(extra);
+    }
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+    state.set_snapshot(Box::new(snapshot));
+    state.set_pane_surface(surface());
+    state.mode = ClientShellMode::Navigate;
+    state.navigate_workspace_id = Some("ws_1".into());
+
+    let down = state.handle_input_bytes(b"j");
+    assert!(down.actions.is_empty());
+    assert_eq!(state.navigate_workspace_id.as_deref(), Some("ws_2"));
+    assert_eq!(state.mode, ClientShellMode::Navigate);
+
+    let ctrl_n = state.handle_input_bytes(&[0x0e]);
+    assert!(ctrl_n.actions.is_empty());
+    assert_eq!(state.navigate_workspace_id.as_deref(), Some("ws_3"));
+    assert_eq!(state.mode, ClientShellMode::Navigate);
+
+    let up = state.handle_input_bytes(b"k");
+    assert!(up.actions.is_empty());
+    assert_eq!(state.navigate_workspace_id.as_deref(), Some("ws_2"));
+    assert_eq!(state.mode, ClientShellMode::Navigate);
+
+    let ctrl_p = state.handle_input_bytes(&[0x10]);
+    assert!(ctrl_p.actions.is_empty());
+    assert_eq!(state.navigate_workspace_id.as_deref(), Some("ws_1"));
+    assert_eq!(state.mode, ClientShellMode::Navigate);
+}
+
+#[test]
 fn worktree_create_previews_the_endpoint_owned_checkout_path() {
     let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
     state.set_snapshot(Box::new(snapshot()));
