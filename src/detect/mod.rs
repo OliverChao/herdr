@@ -821,6 +821,7 @@ mod tests {
             identify_agent(r"C:\Users\user\muse-bin-0.2.1-R1215.1.exe"),
             Some(Agent::Muse)
         );
+        assert_eq!(identify_agent("traex"), Some(Agent::Traex));
     }
 
     #[test]
@@ -847,6 +848,7 @@ mod tests {
         assert_eq!(parse_agent_label("hermes-agent"), Some(Agent::Hermes));
         assert_eq!(parse_agent_label("qwen-code"), Some(Agent::Qwen));
         assert_eq!(parse_agent_label("maki"), Some(Agent::Maki));
+        assert_eq!(parse_agent_label("traex"), Some(Agent::Traex));
         assert_eq!(parse_agent_label("kilo-code"), Some(Agent::Kilo));
     }
 
