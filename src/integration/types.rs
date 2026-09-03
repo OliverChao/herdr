@@ -14,6 +14,12 @@ pub(crate) struct CodexInstallPaths {
 }
 
 #[derive(Debug)]
+pub(crate) struct TraexInstallPaths {
+    pub hook_path: PathBuf,
+    pub hooks_path: PathBuf,
+}
+
+#[derive(Debug)]
 pub(crate) struct KimiInstallPaths {
     pub hook_path: PathBuf,
     pub config_path: PathBuf,
@@ -191,6 +197,14 @@ pub(crate) struct CodexUninstallResult {
     pub hook_path: PathBuf,
     pub hooks_path: PathBuf,
     pub config_path: PathBuf,
+    pub removed_hook_file: bool,
+    pub updated_hooks: bool,
+}
+
+#[derive(Debug)]
+pub(crate) struct TraexUninstallResult {
+    pub hook_path: PathBuf,
+    pub hooks_path: PathBuf,
     pub removed_hook_file: bool,
     pub updated_hooks: bool,
 }

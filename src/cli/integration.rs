@@ -116,7 +116,7 @@ fn parse_integration_target(
     };
     if args.len() != 1 {
         eprintln!(
-            "usage: herdr integration {action} <pi|omp|claude|codex|copilot|devin|droid|kimi|opencode|kilo|hermes|qodercli|qwen|cursor|mastracode|grok>"
+            "usage: herdr integration {action} <pi|omp|claude|codex|traex|copilot|devin|droid|kimi|opencode|kilo|hermes|qodercli|qwen|cursor|mastracode|grok>"
         );
         return Ok(None);
     }
@@ -126,6 +126,7 @@ fn parse_integration_target(
         "omp" => IntegrationTarget::Omp,
         "claude" => IntegrationTarget::Claude,
         "codex" => IntegrationTarget::Codex,
+        "traex" => IntegrationTarget::Traex,
         "copilot" => IntegrationTarget::Copilot,
         "devin" => IntegrationTarget::Devin,
         "droid" => IntegrationTarget::Droid,
@@ -142,7 +143,7 @@ fn parse_integration_target(
         _ => {
             eprintln!("unknown integration target: {target}");
             eprintln!(
-                "currently supported: pi, omp, claude, codex, copilot, devin, droid, kimi, opencode, kilo, hermes, qodercli, qwen, cursor, mastracode, antigravity-cli, grok"
+                "currently supported: pi, omp, claude, codex, traex, copilot, devin, droid, kimi, opencode, kilo, hermes, qodercli, qwen, cursor, mastracode, antigravity-cli, grok"
             );
             return Ok(None);
         }
@@ -157,6 +158,7 @@ fn print_integration_help() {
     eprintln!("  herdr integration install omp");
     eprintln!("  herdr integration install claude");
     eprintln!("  herdr integration install codex");
+    eprintln!("  herdr integration install traex");
     eprintln!("  herdr integration install copilot");
     eprintln!("  herdr integration install devin");
     eprintln!("  herdr integration install droid");
@@ -174,6 +176,7 @@ fn print_integration_help() {
     eprintln!("  herdr integration uninstall omp");
     eprintln!("  herdr integration uninstall claude");
     eprintln!("  herdr integration uninstall codex");
+    eprintln!("  herdr integration uninstall traex");
     eprintln!("  herdr integration uninstall copilot");
     eprintln!("  herdr integration uninstall devin");
     eprintln!("  herdr integration uninstall droid");

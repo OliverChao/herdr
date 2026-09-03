@@ -5,10 +5,10 @@ use super::targets::{
     install_antigravity_cli, install_claude, install_codex, install_copilot, install_cursor,
     install_devin, install_droid, install_grok, install_hermes, install_kilo, install_kimi,
     install_mastracode, install_omp, install_opencode, install_pi, install_qodercli, install_qwen,
-    uninstall_antigravity_cli, uninstall_claude, uninstall_codex, uninstall_copilot,
+    install_traex, uninstall_antigravity_cli, uninstall_claude, uninstall_codex, uninstall_copilot,
     uninstall_cursor, uninstall_devin, uninstall_droid, uninstall_grok, uninstall_hermes,
     uninstall_kilo, uninstall_kimi, uninstall_mastracode, uninstall_omp, uninstall_opencode,
-    uninstall_pi, uninstall_qodercli, uninstall_qwen,
+    uninstall_pi, uninstall_qodercli, uninstall_qwen, uninstall_traex,
 };
 use super::version::{agent_version_requirement, enforce_agent_version};
 use super::{KIMI_MIN_VERSION, PI_EXTENSION_INSTALL_NAME};
@@ -83,6 +83,16 @@ fn install_target_inner(target: crate::api::schema::IntegrationTarget) -> io::Re
                     "ensured codex config at {}",
                     installed.config_path.display()
                 ),
+            ]
+        }
+        crate::api::schema::IntegrationTarget::Traex => {
+            let installed = install_traex()?;
+            vec![
+                format!(
+                    "installed traex integration hook to {}",
+                    installed.hook_path.display()
+                ),
+                format!("ensured traex hooks at {}", installed.hooks_path.display()),
             ]
         }
         crate::api::schema::IntegrationTarget::Copilot => {
@@ -351,6 +361,33 @@ pub(crate) fn uninstall_target(
                 "left codex config unchanged at {}",
                 result.config_path.display()
             ));
+            messages
+        }
+        crate::api::schema::IntegrationTarget::Traex => {
+            let result = uninstall_traex()?;
+            let mut messages = Vec::new();
+            if result.removed_hook_file {
+                messages.push(format!(
+                    "removed traex hook at {}",
+                    result.hook_path.display()
+                ));
+            } else {
+                messages.push(format!(
+                    "no traex hook found at {}",
+                    result.hook_path.display()
+                ));
+            }
+            if result.updated_hooks {
+                messages.push(format!(
+                    "removed herdr traex hook entries from {}",
+                    result.hooks_path.display()
+                ));
+            } else {
+                messages.push(format!(
+                    "no herdr traex hook entries found in {}",
+                    result.hooks_path.display()
+                ));
+            }
             messages
         }
         crate::api::schema::IntegrationTarget::Copilot => {

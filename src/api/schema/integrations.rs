@@ -34,6 +34,7 @@ pub enum IntegrationTarget {
     Omp,
     Claude,
     Codex,
+    Traex,
     Copilot,
     Devin,
     Droid,
@@ -50,11 +51,12 @@ pub enum IntegrationTarget {
 }
 
 impl IntegrationTarget {
-    pub(crate) const ALL: [Self; 17] = [
+    pub(crate) const ALL: [Self; 18] = [
         Self::Pi,
         Self::Omp,
         Self::Claude,
         Self::Codex,
+        Self::Traex,
         Self::Copilot,
         Self::Devin,
         Self::Droid,

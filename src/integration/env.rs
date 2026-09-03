@@ -13,6 +13,11 @@ pub(crate) const PI_CODING_AGENT_DIR_ENV_VAR: &str = "PI_CODING_AGENT_DIR";
 pub(crate) const OMP_CONFIG_DIR_ENV_VAR: &str = "PI_CONFIG_DIR";
 pub(crate) const CLAUDE_CONFIG_DIR_ENV_VAR: &str = "CLAUDE_CONFIG_DIR";
 pub(crate) const CODEX_HOME_ENV_VAR: &str = "CODEX_HOME";
+/// The traex (traecli) CLI runtime home. `TRAECLI_HOME` explicitly overrides the
+/// CLI private runtime directory; when unset it defaults to `$TRAE_HOME/cli`,
+/// and `$TRAE_HOME` itself defaults to `~/.trae`.
+pub(crate) const TRAECLI_HOME_ENV_VAR: &str = "TRAECLI_HOME";
+pub(crate) const TRAE_HOME_ENV_VAR: &str = "TRAE_HOME";
 pub(crate) const KIMI_CODE_HOME_ENV_VAR: &str = "KIMI_CODE_HOME";
 pub(crate) const COPILOT_HOME_ENV_VAR: &str = "COPILOT_HOME";
 pub(crate) const QODERCLI_CONFIG_DIR_ENV_VAR: &str = "QODER_CONFIG_DIR";
@@ -61,6 +66,21 @@ pub(crate) fn claude_dir() -> io::Result<PathBuf> {
 
 pub(crate) fn codex_dir() -> io::Result<PathBuf> {
     config_dir_from_env_or_home(CODEX_HOME_ENV_VAR, &[".codex"])
+}
+
+pub(crate) fn traex_dir() -> io::Result<PathBuf> {
+    // traex stores its CLI runtime (hooks.json, sessions, etc.) under
+    // `$TRAECLI_HOME`, which defaults to `$TRAE_HOME/cli`, which in turn
+    // defaults to `~/.trae/cli`.
+    if let Some(value) = std::env::var_os(TRAECLI_HOME_ENV_VAR).filter(|value| !value.is_empty()) {
+        return expand_tilde_path(PathBuf::from(value));
+    }
+
+    if let Some(value) = std::env::var_os(TRAE_HOME_ENV_VAR).filter(|value| !value.is_empty()) {
+        return expand_tilde_path(PathBuf::from(value)).map(|path| path.join("cli"));
+    }
+
+    Ok(home_dir()?.join(".trae").join("cli"))
 }
 
 pub(crate) fn kimi_dir() -> io::Result<PathBuf> {

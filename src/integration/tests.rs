@@ -140,6 +140,13 @@ fn clear_integration_path_env() {
     std::env::remove_var(ANTIGRAVITY_CLI_CONFIG_DIR_ENV_VAR);
     std::env::remove_var(GROK_CONFIG_DIR_ENV_VAR);
     std::env::remove_var(GROK_HOME_ENV_VAR);
+    std::env::remove_var(TRAECLI_HOME_ENV_VAR);
+    std::env::remove_var(TRAE_HOME_ENV_VAR);
+}
+
+fn clear_traex_home_env() {
+    std::env::remove_var(TRAECLI_HOME_ENV_VAR);
+    std::env::remove_var(TRAE_HOME_ENV_VAR);
 }
 
 fn kimi_hook_command(hook_path: &Path, action: &str) -> String {
@@ -1453,6 +1460,161 @@ fn install_codex_errors_when_config_dir_missing() {
     let err = install_codex().unwrap_err().to_string();
 
     assert!(err.contains("codex config directory not found"));
+
+    std::env::remove_var("HOME");
+    let _ = fs::remove_dir_all(base);
+}
+
+#[test]
+fn install_traex_writes_hook_and_registers_session_hook() {
+    let _lock = integration_env_lock();
+    let base = unique_base();
+    let home = base.join("home");
+    let traex_dir = home.join(".trae").join("cli");
+    fs::create_dir_all(&traex_dir).unwrap();
+    std::env::set_var("HOME", &home);
+    clear_traex_home_env();
+
+    let installed = install_traex().unwrap();
+    let hook_content = fs::read_to_string(&installed.hook_path).unwrap();
+    let hooks: Value =
+        serde_json::from_str(&fs::read_to_string(&installed.hooks_path).unwrap()).unwrap();
+
+    assert_eq!(installed.hook_path, traex_dir.join(TRAEX_HOOK_INSTALL_NAME));
+    assert_eq!(installed.hooks_path, traex_dir.join("hooks.json"));
+    assert_eq!(hook_content, TRAEX_HOOK_ASSET);
+    assert!(hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        .as_str()
+        .unwrap()
+        .contains(" session"));
+    assert!(hooks["hooks"].get("UserPromptSubmit").is_none());
+    assert!(hooks["hooks"].get("PreToolUse").is_none());
+    assert!(hooks["hooks"].get("Stop").is_none());
+    // traex enables hooks by default, so no config.toml is written.
+    assert!(!traex_dir.join("config.toml").exists());
+
+    std::env::remove_var("HOME");
+    let _ = fs::remove_dir_all(base);
+}
+
+#[test]
+fn install_traex_uses_traecli_home_env() {
+    let _lock = integration_env_lock();
+    let base = unique_base();
+    let traex_dir = base.join("custom-traex");
+    fs::create_dir_all(&traex_dir).unwrap();
+    std::env::set_var(TRAECLI_HOME_ENV_VAR, &traex_dir);
+
+    let installed = install_traex().unwrap();
+
+    assert_eq!(installed.hook_path, traex_dir.join(TRAEX_HOOK_INSTALL_NAME));
+    assert_eq!(installed.hooks_path, traex_dir.join("hooks.json"));
+
+    clear_traex_home_env();
+    let _ = fs::remove_dir_all(base);
+}
+
+#[test]
+fn install_traex_uses_trae_home_env_cli_subdir() {
+    let _lock = integration_env_lock();
+    let base = unique_base();
+    let trae_home = base.join("custom-trae");
+    let traex_dir = trae_home.join("cli");
+    fs::create_dir_all(&traex_dir).unwrap();
+    std::env::set_var(TRAE_HOME_ENV_VAR, &trae_home);
+    std::env::remove_var(TRAECLI_HOME_ENV_VAR);
+
+    let installed = install_traex().unwrap();
+
+    assert_eq!(installed.hook_path, traex_dir.join(TRAEX_HOOK_INSTALL_NAME));
+    assert_eq!(installed.hooks_path, traex_dir.join("hooks.json"));
+
+    clear_traex_home_env();
+    let _ = fs::remove_dir_all(base);
+}
+
+#[test]
+fn install_traex_is_idempotent_for_hook_entries() {
+    let _lock = integration_env_lock();
+    let base = unique_base();
+    let home = base.join("home");
+    let traex_dir = home.join(".trae").join("cli");
+    fs::create_dir_all(&traex_dir).unwrap();
+    std::env::set_var("HOME", &home);
+    clear_traex_home_env();
+
+    install_traex().unwrap();
+    install_traex().unwrap();
+
+    let hooks: Value =
+        serde_json::from_str(&fs::read_to_string(traex_dir.join("hooks.json")).unwrap()).unwrap();
+
+    assert_eq!(hooks["hooks"]["SessionStart"].as_array().unwrap().len(), 1);
+
+    std::env::remove_var("HOME");
+    let _ = fs::remove_dir_all(base);
+}
+
+#[test]
+fn uninstall_traex_removes_herdr_hooks_and_preserves_others() {
+    let _lock = integration_env_lock();
+    let base = unique_base();
+    let home = base.join("home");
+    let traex_dir = home.join(".trae").join("cli");
+    fs::create_dir_all(&traex_dir).unwrap();
+    let hook_path = traex_dir.join(TRAEX_HOOK_INSTALL_NAME);
+    fs::write(&hook_path, TRAEX_HOOK_ASSET).unwrap();
+    let hooks = serde_json::json!({
+        "hooks": {
+            "SessionStart": [{"hooks": [
+                {"type": "command", "command": format!("bash '{}' session", hook_path.display()), "timeout": 10},
+                {"type": "command", "command": "echo keep", "timeout": 10}
+            ]}]
+        }
+    });
+    fs::write(
+        traex_dir.join("hooks.json"),
+        serde_json::to_string(&hooks).unwrap(),
+    )
+    .unwrap();
+    std::env::set_var("HOME", &home);
+    clear_traex_home_env();
+
+    let result = uninstall_traex().unwrap();
+    let hooks: Value =
+        serde_json::from_str(&fs::read_to_string(traex_dir.join("hooks.json")).unwrap()).unwrap();
+
+    assert!(result.removed_hook_file);
+    assert!(result.updated_hooks);
+    assert!(!result.hook_path.exists());
+    assert_eq!(
+        hooks["hooks"]["SessionStart"][0]["hooks"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"],
+        "echo keep"
+    );
+
+    std::env::remove_var("HOME");
+    let _ = fs::remove_dir_all(base);
+}
+
+#[test]
+fn install_traex_errors_when_config_dir_missing() {
+    let _lock = integration_env_lock();
+    let base = unique_base();
+    let home = base.join("home");
+    fs::create_dir_all(&home).unwrap();
+    std::env::set_var("HOME", &home);
+    clear_traex_home_env();
+
+    let err = install_traex().unwrap_err().to_string();
+
+    assert!(err.contains("traex config directory not found"));
 
     std::env::remove_var("HOME");
     let _ = fs::remove_dir_all(base);

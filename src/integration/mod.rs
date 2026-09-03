@@ -50,6 +50,17 @@ const CODEX_HOOK_ASSET: &str = if cfg!(windows) {
     include_str!("assets/codex/herdr-agent-state.sh")
 };
 const CODEX_INTEGRATION_VERSION: u32 = 8;
+const TRAEX_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
+    "herdr-agent-state.ps1"
+} else {
+    "herdr-agent-state.sh"
+};
+const TRAEX_HOOK_ASSET: &str = if cfg!(windows) {
+    include_str!("assets/traex/herdr-agent-state.ps1")
+} else {
+    include_str!("assets/traex/herdr-agent-state.sh")
+};
+const TRAEX_INTEGRATION_VERSION: u32 = 1;
 const KIMI_HOOK_INSTALL_NAME: &str = if cfg!(windows) {
     "herdr-agent-state.ps1"
 } else {

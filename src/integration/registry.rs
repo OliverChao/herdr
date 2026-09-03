@@ -12,6 +12,7 @@ pub(crate) fn integration_target_label(
         crate::api::schema::IntegrationTarget::Omp => "omp",
         crate::api::schema::IntegrationTarget::Claude => "claude",
         crate::api::schema::IntegrationTarget::Codex => "codex",
+        crate::api::schema::IntegrationTarget::Traex => "traex",
         crate::api::schema::IntegrationTarget::Copilot => "copilot",
         crate::api::schema::IntegrationTarget::Devin => "devin",
         crate::api::schema::IntegrationTarget::Droid => "droid",
@@ -42,6 +43,7 @@ pub(crate) fn integration_target_command_names(
         crate::api::schema::IntegrationTarget::Omp => &["omp"],
         crate::api::schema::IntegrationTarget::Claude => &["claude"],
         crate::api::schema::IntegrationTarget::Codex => &["codex"],
+        crate::api::schema::IntegrationTarget::Traex => &["traex"],
         crate::api::schema::IntegrationTarget::Copilot => &["copilot"],
         crate::api::schema::IntegrationTarget::Devin => &["devin"],
         crate::api::schema::IntegrationTarget::Droid => &["droid"],
@@ -71,6 +73,7 @@ pub(crate) fn integration_target_supported(target: crate::api::schema::Integrati
                 | crate::api::schema::IntegrationTarget::Omp
                 | crate::api::schema::IntegrationTarget::Claude
                 | crate::api::schema::IntegrationTarget::Codex
+                | crate::api::schema::IntegrationTarget::Traex
                 | crate::api::schema::IntegrationTarget::Copilot
                 | crate::api::schema::IntegrationTarget::Opencode
                 | crate::api::schema::IntegrationTarget::Kilo
@@ -267,7 +270,7 @@ fn integration_specs() -> [(
     crate::api::schema::IntegrationTarget,
     io::Result<PathBuf>,
     u32,
-); 17] {
+); 18] {
     [
         (
             crate::api::schema::IntegrationTarget::Pi,
@@ -288,6 +291,11 @@ fn integration_specs() -> [(
             crate::api::schema::IntegrationTarget::Codex,
             codex_dir().map(|dir| dir.join(super::CODEX_HOOK_INSTALL_NAME)),
             super::CODEX_INTEGRATION_VERSION,
+        ),
+        (
+            crate::api::schema::IntegrationTarget::Traex,
+            traex_dir().map(|dir| dir.join(super::TRAEX_HOOK_INSTALL_NAME)),
+            super::TRAEX_INTEGRATION_VERSION,
         ),
         (
             crate::api::schema::IntegrationTarget::Copilot,
